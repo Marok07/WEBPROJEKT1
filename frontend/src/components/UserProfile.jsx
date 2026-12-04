@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import './UserProfile.css';
+import api from '../api/axiosInstance';
 
-const API_BASE_URL = 'http://localhost:3000'; // Igazítsd a backend portjához
+const API_BASE_URL = 'http://localhost:3000';
 
 export default function UserProfile() {
   const [user, setUser] = useState(null);
@@ -22,12 +23,8 @@ export default function UserProfile() {
 
   const fetchProfile = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/users/profile`, {
-        credentials: 'include' // HttpOnly cookie-k küldése
-      });
-      if (!response.ok) throw new Error('Nem sikerült betölteni a profilt');
-      const data = await response.json();
-      setUser(data);
+      const response = await api.get('/users/profile');
+      setUser(response.data);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -92,21 +89,11 @@ export default function UserProfile() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/users/profile`, {
-        method: 'PUT',
-        credentials: 'include',
-        body: formData
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Hiba történt a mentés során');
-      }
-
-      setUser(data.user);
+      const response = await api.put('/users/profile', formData);
+      setUser(response.data.user);
       closeEditModal();
     } catch (err) {
-      setError(err.message);
+      setError(err.response?.data?.error || err.message);
     } finally {
       setSaving(false);
     }
