@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "nodemon ./bin/www",
-    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand"
+    "start": "nodemon ./bin/www"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -14,9 +13,9 @@
     "debug": "~2.6.9",
     "dotenv": "^18.0.6",
     "express": "~4.16.1",
-    "jest": "^30.5.2",
     "jsonwebtoken": "^9.0.3",
     "morgan": "~1.9.1",
+    "multer": "^2.5.0",
     "mysql2": "^3.24.5",
     "nodemon": "^3.1.14"
   }

@@ -1,8 +1,48 @@
 import userModel from '../models/userModel.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import multer from 'multer';
+
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        cb(null, 'public/images/');  // A fájlok a public/images mappába kerüljenek
+    },
+    filename: function (req, file, cb) {
+        cb(null, Date.now() + '-' + file.originalname); // A fájl neve az aktuális timestamp + eredeti fájlnév lesz
+    }
+});
+
+const upload = multer({ storage: storage });
+
+function runSingleUpload(req, res, fieldName) {
+    return new Promise((resolve, reject) => {
+        upload.single(fieldName)(req, res, (err) => {
+            if (err) {
+                return reject(err);
+            }
+            resolve(req.file || null);
+        });
+    });
+}
+
 
 const UserController = {
+    async getProfile(req, res) {
+        try {
+            const user = await userModel.getById(req.user.id);
+            if (!user) {
+                return res.status(404).json({ error: 'Nincs ilyen felhasználó' });
+            }
+
+            const profile = { ...user };
+            delete profile.password;
+            res.json(profile);
+        } catch (error) {
+            console.error('Error fetching user profile:', error);
+            res.status(500).json({ error: 'Internal Server Error' });
+        }
+    },
+
     // Összes felhasználó lekérése
     async getAll(req, res) {
         try {
@@ -30,10 +70,20 @@ const UserController = {
         }
     },
 
+
     // Új felhasználó hozzáadása
     async create(req, res) {
-        const { email, password, name, phone, profileimage } = req.body;
-        const hashedPassword = await bcrypt.hash(password, 10); // Jelszó hash-elése
+        //multer middleware használata a profilkép feltöltéséhez
+        console.log(req.file);
+
+        const { email, password, name, phone} = req.body;
+        const profileimage = req.file ? req.file.filename : null; // Ha van feltöltött fájl, akkor a fájl neve, különben null
+        
+        console.log('Creating user with data:', { email, password, name, phone, profileimage }); // Debugging log
+        if (!email || !password || !name ) {
+            return res.status(400).json({ error: 'Hiányzó mezők' });
+        }
+        const hashedPassword = await bcrypt.hash(password, 10); // Jelszó hash-elése 60 charakter hosszúra
         try {
             const newUser = await userModel.create({ email, password: hashedPassword, name, phone, profileimage });
             res.status(201).json(newUser);
@@ -50,13 +100,14 @@ const UserController = {
     // Login
     async login(req, res) {
         const { email, password } = req.body;
+        console.log(req.body);
         try {
             const user = await userModel.getByEmail(email);
             if (!user) {
                 res.status(404).json({ error: 'Nincs ilyen felhasználó' });
                 return;
             }
-            console.log('User found:',user);
+            console.log('User found:', user); // Debugging log
             const isMatch = await bcrypt.compare(password, user.password);
             if (!isMatch) {
                 res.status(401).json({ error: 'Hibás jelszó' });
@@ -70,14 +121,15 @@ const UserController = {
             res.cookie('refreshToken', refreshToken, {
                 httpOnly: true, // Csak a szerver férhet hozzá, nem a kliens oldali JavaScript
                 secure: false, // Csak HTTPS-en keresztül küldhető
-                sameSite: 'strict', // CSRF elleni védelem (Cross-Site Request Forgery)
+              //  sameSite: 'strict', // CSRF elleni védelem (Cross-Site Request Forgery)
+                sameSite: 'lax', // A cookie-t a böngésző minden kérésekor elküldi, de a harmadik fél oldalakról érkező kérések esetén nem
                 maxAge: 7 * 24 * 60 * 60 * 1000 // 7 nap
             });
 
             res.cookie('accessToken', accessToken, {
                 httpOnly: true,
                 secure: false,
-                sameSite: 'strict',
+                sameSite: 'lax',
                 maxAge: 10 * 60 * 1000 // 10 perc
             });
 
@@ -89,6 +141,7 @@ const UserController = {
     },
 
     async refreshToken(req, res) {
+        console.log('Refresh token request received',req.cookies);
         const refreshToken = req.cookies.refreshToken;
         if (!refreshToken) {
             return res.status(401).json({ error: 'Nincs frissítő token' }); //401 Unauthorized
@@ -125,6 +178,53 @@ const UserController = {
 
     async test(req, res) {
         res.json({ message: 'Test endpoint is working!' });
+    },
+
+    async updateProfile(req, res) {
+        try {
+            const userId = req.user.id;
+            const { name, phone } = req.body;
+            if (!name || name.trim() === '') {
+                return res.status(400).json({ error: 'A név megadása kötelező!' });
+            }
+            const existingUser = await userModel.getById(userId);
+            if (!existingUser) {
+                return res.status(404).json({ error: 'Nincs ilyen felhasználó' });
+            }
+            const newProfileImage = req.file ? req.file.filename : existingUser.profileimage;
+            const normalizedPhone = phone !== undefined ? phone.trim() : existingUser.phone;
+            
+        const updated = await userModel.updateProfile(userId, {
+                name: name.trim(),
+                phone: normalizedPhone,
+                profileimage: newProfileImage
+            });
+
+            if (!updated) {
+                return res.status(404).json({ error: 'Nincs ilyen felhasználó' });
+            }
+
+            // Bónusz: régi profilkép törlése a lemezről, ha új fájl került feltöltésre
+            if (req.file && existingUser.profileimage) {
+                const oldImagePath = path.join(__dirname, '..', 'public', 'images', existingUser.profileimage);
+                try {
+                    await fs.unlink(oldImagePath);
+                } catch (unlinkError) {
+                    console.error('Nem sikerült törölni a régi profilképet:', unlinkError.message);
+                }
+            }
+
+            const updatedUser = await userModel.getById(userId);
+            const { password, ...safeUser } = updatedUser;
+
+            return res.status(200).json({
+                message: 'Profil sikeresen frissítve',
+                user: safeUser
+            });
+        } catch (error) {
+            console.error('Error updating profile:', error);
+            return res.status(500).json({ error: 'Internal Server Error' });
+        }
     }
 }
 
