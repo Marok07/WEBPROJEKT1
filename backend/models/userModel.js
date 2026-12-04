@@ -30,7 +30,14 @@ const UserModel = {
     async updateLastLogin(id) {
     const [result] = await pool.query('UPDATE users SET lastlogin = NOW() WHERE id = ?', [id]);
     return result.affectedRows > 0;
-  }
+  },
+  async updateProfile(id, { name, phone, profileimage }) {
+        const [result] = await pool.query(
+            'UPDATE users SET name = ?, phone = ?, profileimage = ? WHERE id = ?',
+            [name, phone, profileimage, id]
+        );
+        return result.affectedRows > 0;
+    }
 
 }
 

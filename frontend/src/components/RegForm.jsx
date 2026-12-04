@@ -7,9 +7,9 @@ export default function RegForm() {
         password: '',
         confirmPassword: '',
         name: '',
-        phone: '',
-        profileimage: ''
+        phone: ''
     });
+    const [profileImage, setProfileImage] = useState(null);
     const [error, setError] = useState(null);
     const [message, setMessage] = useState(null);
 
@@ -24,19 +24,25 @@ export default function RegForm() {
             setMessage(null);
             return;
         }
+
+        const registrationData = new FormData();
+        registrationData.append('email', formdata.email);
+        registrationData.append('password', formdata.password);
+        registrationData.append('name', formdata.name);
+        registrationData.append('phone', formdata.phone);
+        if (profileImage) {
+            registrationData.append('profilkep', profileImage);
+        }
+
         try {
-            const response = await api.post('/users/', formdata); //backend route: /users/
+            const response = await api.post('/users/register', registrationData);
             console.log('Registration successful:', response.data);
             setMessage('Sikeres regisztráció');
             setError(null);
         } catch (error) {
-            console.error('Registration failed:', error.response ? error.response.data : error.message);
-            if(error.response.status === 400) {
-                setError('Ez az email cím már létezik!');
-                setMessage(null);
-                return;
-            }
-            setError('Sikertelen regisztráció'+error.response.error);
+            console.error('Registration failed:', error.response?.data || error.message);
+            const responseError = error.response?.data?.error;
+            setError(responseError || 'Sikertelen regisztráció');
             setMessage(null);
         }
     };
@@ -66,8 +72,14 @@ export default function RegForm() {
                     <input type="tel" id="phone" name="phone" required onChange={handleChange} />
                 </div>
                 <div className="form-group">
-                    <label htmlFor="profileimage">Profilkép:</label>
-                    <input type="file" id="profileimage" name="profileimage" accept="image/*" onChange={handleChange} />
+                    <label htmlFor="profilkep">Profilkép:</label>
+                    <input
+                        type="file"
+                        id="profilkep"
+                        name="profilkep"
+                        accept="image/*"
+                        onChange={(e) => setProfileImage(e.target.files?.[0] || null)}
+                    />
                 </div>
                 <button type="submit">Regisztráció</button>
                 {error && <p style={{ color: 'red' }}>{error}</p>}

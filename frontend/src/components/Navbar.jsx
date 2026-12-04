@@ -11,6 +11,8 @@ export default function Navbar() {
             <NavLink to="/multi-form">MultiForm</NavLink>
             <NavLink to="/admin">Admin</NavLink>
             <NavLink to="/test">TestForm</NavLink>
+            <NavLink to="/profile">Profil</NavLink>
+            <NavLink to="/logout">Kijelentkezés</NavLink>
         </nav>
     )
 }
