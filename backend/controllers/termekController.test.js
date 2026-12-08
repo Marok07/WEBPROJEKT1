@@ -21,11 +21,15 @@ const createResponse = () => {
     return res;
 }
 
-test("Sample test case", async () => {
+beforeEach(() => {
+    jest.clearAllMocks();
+});
+
+test("getAll returns all products", async() => {
     //SETUP
-    const products = [{ id: 1 , nev: "Keyboard"}];
+    const products = [{ id: 1, nev: "Keyboard" }, { id: 2, nev: "Mouse" }];
     termekModelMock.getAll.mockResolvedValue(products);
-    const res = createResponse;
+    const res = createResponse();
     //ACT
     const result = await TermekController.getAll({
         params: {}},res);
